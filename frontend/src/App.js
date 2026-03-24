@@ -10,6 +10,7 @@ import AgentsPage from './pages/admin/AgentsPage';
 import AssignmentsPage from './pages/admin/AssignmentsPage';
 import BrandSelection from './pages/accountant/BrandSelection';
 import BrandDashboard from './pages/accountant/BrandDashboard';
+import BrandAgentsInventory from './pages/accountant/BrandAgentsInventory';
 import AgentWorkspace from './pages/accountant/AgentWorkspace';
 import './App.css';
 
@@ -50,6 +51,15 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={['accountant']}>
                 <BrandDashboard />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/brands/:brandId/agents"
+            element={
+              <ProtectedRoute allowedRoles={['accountant']}>
+                <BrandAgentsInventory />
               </ProtectedRoute>
             }
           />
