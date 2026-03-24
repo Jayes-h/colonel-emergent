@@ -176,7 +176,11 @@ const generateWorkingFile = async (req, res) => {
     const brandDb = getBrandConnection(brand.db_name);
     
     const BrandAgentModel = brandDb.define('BrandAgent', {
-      id: DataTypes.UUID,
+      id: {
+        type: DataTypes.UUID,
+        defaultValue: DataTypes.UUIDV4,
+        primaryKey: true
+      },
       brand_id: DataTypes.UUID,
       agent_id: DataTypes.UUID,
       sku_master: DataTypes.JSONB,
