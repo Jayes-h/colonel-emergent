@@ -2,6 +2,9 @@ const { getBrandConnection } = require('../../../config/database');
 const { Brand, Agent } = require('../../../config/masterModels');
 const { DataTypes } = require('sequelize');
 const xlsx = require('xlsx');
+const { processMacros } = require('../processors/macrosProcessorB2C');
+const { processMacrosB2B } = require('../processors/macrosProcessorB2B');
+const XLSX = require('xlsx-js-style');
 
 const uploadSkuMaster = async (req, res) => {
   try {
@@ -154,6 +157,8 @@ const generateWorkingFile = async (req, res) => {
     const { brandId, agentId } = req.params;
     const { month, year, file_type, inventory_type } = req.body;
     
+    console.log('Generate Request:', { month, year, file_type, inventory_type });
+    
     if (!req.file) {
       return res.status(400).json({ error: 'No sales file uploaded' });
     }
@@ -167,10 +172,6 @@ const generateWorkingFile = async (req, res) => {
     if (!agent) {
       return res.status(404).json({ error: 'Agent not found' });
     }
-
-    const workbook = xlsx.read(req.file.buffer, { type: 'buffer' });
-    const sheetName = workbook.SheetNames[0];
-    const salesData = xlsx.utils.sheet_to_json(workbook.Sheets[sheetName]);
 
     const brandDb = getBrandConnection(brand.db_name);
     
@@ -190,33 +191,46 @@ const generateWorkingFile = async (req, res) => {
     });
 
     if (!brandAgent || !brandAgent.sku_master || !brandAgent.ledger_master) {
-      return res.status(400).json({ error: 'Master data not uploaded' });
+      return res.status(400).json({ error: 'Master data not uploaded. Please upload SKU and Ledger master files first.' });
     }
 
-    const processedData = salesData.map(row => {
-      const skuMatch = brandAgent.sku_master.find(
-        sku => sku['Sales Portal SKU'] === row['SKU']
+    // Use appropriate processor based on file_type
+    const useInventory = inventory_type === 'With';
+    const dateString = `${year}-${month}-01`;
+    
+    console.log(`Processing with ${file_type === 'B2B' ? 'B2B' : 'B2C'} processor...`);
+    
+    let result;
+    if (file_type === 'B2B') {
+      result = await processMacrosB2B(
+        req.file.buffer,
+        null,
+        brand.name,
+        dateString,
+        brandAgent.sku_master,
+        brandAgent.ledger_master,
+        useInventory
       );
-      
-      const ledgerMatch = brandAgent.ledger_master.find(
-        ledger => ledger['State'] === row['State']
+    } else {
+      result = await processMacros(
+        req.file.buffer,
+        null,
+        brand.name,
+        dateString,
+        brandAgent.sku_master,
+        brandAgent.ledger_master,
+        useInventory
       );
+    }
 
-      return {
-        ...row,
-        'Tally New SKU': skuMatch ? skuMatch['Tally New SKU'] : '',
-        'Ledger': ledgerMatch ? ledgerMatch['Ledger'] : '',
-        'Invoice No': ledgerMatch ? ledgerMatch['Invoice No.'] : ''
-      };
+    // Convert the outputWorkbook (XLSX format) to buffer
+    const outputBuffer = XLSX.write(result.outputWorkbook, {
+      type: 'buffer',
+      bookType: 'xlsx'
     });
 
     const tableName = agent.name.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase();
-    const tableSchema = {};
     
-    Object.keys(processedData[0] || {}).forEach(key => {
-      tableSchema[key.replace(/[^a-zA-Z0-9]/g, '_')] = DataTypes.STRING;
-    });
-
     const WorkingFileModel = brandDb.define(tableName, {
       id: {
         type: DataTypes.UUID,
@@ -228,6 +242,7 @@ const generateWorkingFile = async (req, res) => {
       year: DataTypes.STRING,
       file_type: DataTypes.STRING,
       inventory_type: DataTypes.STRING,
+      excel_buffer: DataTypes.BLOB,
       created_at: {
         type: DataTypes.DATE,
         defaultValue: DataTypes.NOW
@@ -240,21 +255,26 @@ const generateWorkingFile = async (req, res) => {
     await brandDb.sync();
 
     const workingFile = await WorkingFileModel.create({
-      data: processedData,
+      data: result.pivotData,
       month,
       year,
       file_type,
-      inventory_type
+      inventory_type,
+      excel_buffer: outputBuffer
     });
 
     res.json({
       message: 'Working file generated successfully',
       fileId: workingFile.id,
-      recordCount: processedData.length
+      recordCount: result.pivotData.length
     });
   } catch (error) {
     console.error('Generate working file error:', error);
-    res.status(500).json({ error: 'Failed to generate working file' });
+    console.error('Error stack:', error.stack);
+    res.status(500).json({ 
+      error: 'Failed to generate working file', 
+      details: error.message 
+    });
   }
 };
 
@@ -286,6 +306,7 @@ const getWorkingFiles = async (req, res) => {
       year: DataTypes.STRING,
       file_type: DataTypes.STRING,
       inventory_type: DataTypes.STRING,
+      excel_buffer: DataTypes.BLOB,
       created_at: DataTypes.DATE
     }, {
       tableName: tableName,
@@ -328,6 +349,7 @@ const downloadWorkingFile = async (req, res) => {
       year: DataTypes.STRING,
       file_type: DataTypes.STRING,
       inventory_type: DataTypes.STRING,
+      excel_buffer: DataTypes.BLOB,
       created_at: DataTypes.DATE
     }, {
       tableName: tableName,
@@ -339,15 +361,11 @@ const downloadWorkingFile = async (req, res) => {
       return res.status(404).json({ error: 'File not found' });
     }
 
-    const worksheet = xlsx.utils.json_to_sheet(file.data);
-    const workbook = xlsx.utils.book_new();
-    xlsx.utils.book_append_sheet(workbook, worksheet, 'Data');
-    
-    const buffer = xlsx.write(workbook, { type: 'buffer', bookType: 'xlsx' });
+    const filename = `${agent.name}_${file.file_type}_${file.month}_${file.year}.xlsx`;
 
-    res.setHeader('Content-Disposition', `attachment; filename=${agent.name}_${file.month}_${file.year}.xlsx`);
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.send(buffer);
+    res.send(file.excel_buffer);
   } catch (error) {
     console.error('Download working file error:', error);
     res.status(500).json({ error: 'Failed to download file' });
@@ -378,6 +396,7 @@ const deleteWorkingFile = async (req, res) => {
       year: DataTypes.STRING,
       file_type: DataTypes.STRING,
       inventory_type: DataTypes.STRING,
+      excel_buffer: DataTypes.BLOB,
       created_at: DataTypes.DATE
     }, {
       tableName: tableName,
