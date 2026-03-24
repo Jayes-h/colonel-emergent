@@ -218,7 +218,6 @@ const generateWorkingFile = async (req, res) => {
         defaultValue: DataTypes.UUIDV4,
         primaryKey: true
       },
-      data: DataTypes.JSONB,
       month: DataTypes.STRING,
       year: DataTypes.STRING,
       inventory_type: DataTypes.STRING,
@@ -231,13 +230,13 @@ const generateWorkingFile = async (req, res) => {
       timestamps: false
     });
 
-    await brandDb.sync();
+    await brandDb.sync({ alter: true });
 
     const workingFile = await WorkingFileModel.create({
-      data: processedData,
       month,
       year,
-      inventory_type
+      inventory_type,
+      excel_buffer: null
     });
 
     res.json({
@@ -274,7 +273,6 @@ const getWorkingFiles = async (req, res) => {
         defaultValue: DataTypes.UUIDV4,
         primaryKey: true
       },
-      data: DataTypes.JSONB,
       month: DataTypes.STRING,
       year: DataTypes.STRING,
       inventory_type: DataTypes.STRING,
@@ -315,7 +313,6 @@ const downloadWorkingFile = async (req, res) => {
 
     const WorkingFileModel = brandDb.define(tableName, {
       id: DataTypes.UUID,
-      data: DataTypes.JSONB,
       month: DataTypes.STRING,
       year: DataTypes.STRING,
       inventory_type: DataTypes.STRING,
@@ -364,7 +361,6 @@ const deleteWorkingFile = async (req, res) => {
 
     const WorkingFileModel = brandDb.define(tableName, {
       id: DataTypes.UUID,
-      data: DataTypes.JSONB,
       month: DataTypes.STRING,
       year: DataTypes.STRING,
       inventory_type: DataTypes.STRING,

@@ -241,7 +241,6 @@ const generateWorkingFile = async (req, res) => {
         defaultValue: DataTypes.UUIDV4,
         primaryKey: true
       },
-      data: DataTypes.JSONB,
       month: DataTypes.STRING,
       year: DataTypes.STRING,
       file_type: DataTypes.STRING,
@@ -256,10 +255,9 @@ const generateWorkingFile = async (req, res) => {
       timestamps: false
     });
 
-    await brandDb.sync();
+    await brandDb.sync({ alter: true });
 
     const workingFile = await WorkingFileModel.create({
-      data: result.pivotData,
       month,
       year,
       file_type,
@@ -305,7 +303,6 @@ const getWorkingFiles = async (req, res) => {
         defaultValue: DataTypes.UUIDV4,
         primaryKey: true
       },
-      data: DataTypes.JSONB,
       month: DataTypes.STRING,
       year: DataTypes.STRING,
       file_type: DataTypes.STRING,
@@ -348,7 +345,6 @@ const downloadWorkingFile = async (req, res) => {
 
     const WorkingFileModel = brandDb.define(tableName, {
       id: DataTypes.UUID,
-      data: DataTypes.JSONB,
       month: DataTypes.STRING,
       year: DataTypes.STRING,
       file_type: DataTypes.STRING,
@@ -395,7 +391,6 @@ const deleteWorkingFile = async (req, res) => {
 
     const WorkingFileModel = brandDb.define(tableName, {
       id: DataTypes.UUID,
-      data: DataTypes.JSONB,
       month: DataTypes.STRING,
       year: DataTypes.STRING,
       file_type: DataTypes.STRING,
