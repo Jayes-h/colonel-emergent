@@ -1,6 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
+const path = require('path');
 const { masterSequelize } = require('./config/database');
 const { User, Brand, Agent, BrandUser, BrandAgent } = require('./config/masterModels');
 
@@ -11,6 +12,9 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+// Serve static files from output folder
+app.use('/api/files', express.static(path.join(__dirname, 'output')));
 
 const authRoutes = require('./routes/authRoutes');
 const brandRoutes = require('./routes/brandRoutes');

@@ -5,6 +5,8 @@ const xlsx = require('xlsx');
 const { processMacros } = require('../processors/macrosProcessorB2C');
 const { processMacrosB2B } = require('../processors/macrosProcessorB2B');
 const XLSX = require('xlsx-js-style');
+const path = require('path');
+const fs = require('fs');
 
 const uploadSkuMaster = async (req, res) => {
   try {
@@ -233,6 +235,15 @@ const generateWorkingFile = async (req, res) => {
       bookType: 'xlsx'
     });
 
+    // Generate unique filename
+    const timestamp = Date.now();
+    const filename = `${brand.name}_${agent.name}_${file_type}_${month}_${year}_${timestamp}.xlsx`;
+    const outputPath = path.join(__dirname, '../../../output', filename);
+
+    // Save file to output folder
+    fs.writeFileSync(outputPath, outputBuffer);
+    console.log(`File saved: ${outputPath}`);
+
     const tableName = agent.name.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase();
     
     const WorkingFileModel = brandDb.define(tableName, {
@@ -245,7 +256,7 @@ const generateWorkingFile = async (req, res) => {
       year: DataTypes.STRING,
       file_type: DataTypes.STRING,
       inventory_type: DataTypes.STRING,
-      excel_buffer: DataTypes.BLOB,
+      filename: DataTypes.STRING,
       created_at: {
         type: DataTypes.DATE,
         defaultValue: DataTypes.NOW
@@ -262,7 +273,7 @@ const generateWorkingFile = async (req, res) => {
       year,
       file_type,
       inventory_type,
-      excel_buffer: outputBuffer
+      filename
     });
 
     res.json({
@@ -307,7 +318,7 @@ const getWorkingFiles = async (req, res) => {
       year: DataTypes.STRING,
       file_type: DataTypes.STRING,
       inventory_type: DataTypes.STRING,
-      excel_buffer: DataTypes.BLOB,
+      filename: DataTypes.STRING,
       created_at: DataTypes.DATE
     }, {
       tableName: tableName,
@@ -315,7 +326,7 @@ const getWorkingFiles = async (req, res) => {
     });
 
     const files = await WorkingFileModel.findAll({
-      attributes: ['id', 'month', 'year', 'file_type', 'inventory_type', 'created_at'],
+      attributes: ['id', 'month', 'year', 'file_type', 'inventory_type', 'filename', 'created_at'],
       order: [['created_at', 'DESC']]
     });
 
@@ -349,7 +360,7 @@ const downloadWorkingFile = async (req, res) => {
       year: DataTypes.STRING,
       file_type: DataTypes.STRING,
       inventory_type: DataTypes.STRING,
-      excel_buffer: DataTypes.BLOB,
+      filename: DataTypes.STRING,
       created_at: DataTypes.DATE
     }, {
       tableName: tableName,
@@ -361,11 +372,24 @@ const downloadWorkingFile = async (req, res) => {
       return res.status(404).json({ error: 'File not found' });
     }
 
-    const filename = `${agent.name}_${file.file_type}_${file.month}_${file.year}.xlsx`;
+    if (!file.filename) {
+      return res.status(404).json({ error: 'File not found on disk' });
+    }
 
-    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.send(file.excel_buffer);
+    const filePath = path.join(__dirname, '../../../output', file.filename);
+
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ error: 'File not found on disk' });
+    }
+
+    res.download(filePath, file.filename, (err) => {
+      if (err) {
+        console.error('Download error:', err);
+        if (!res.headersSent) {
+          res.status(500).json({ error: 'Failed to download file' });
+        }
+      }
+    });
   } catch (error) {
     console.error('Download working file error:', error);
     res.status(500).json({ error: 'Failed to download file' });
@@ -395,19 +419,29 @@ const deleteWorkingFile = async (req, res) => {
       year: DataTypes.STRING,
       file_type: DataTypes.STRING,
       inventory_type: DataTypes.STRING,
-      excel_buffer: DataTypes.BLOB,
+      filename: DataTypes.STRING,
       created_at: DataTypes.DATE
     }, {
       tableName: tableName,
       timestamps: false
     });
 
+    const file = await WorkingFileModel.findByPk(fileId);
+    
+    if (file && file.filename) {
+      const filePath = path.join(__dirname, '../../../output', file.filename);
+      if (fs.existsSync(filePath)) {
+        fs.unlinkSync(filePath);
+        console.log(`Deleted file: ${filePath}`);
+      }
+    }
+
     const deleted = await WorkingFileModel.destroy({
       where: { id: fileId }
     });
 
     if (!deleted) {
-      return res.status(404).json({ error: 'File not found' });
+      return res.status(404).json({ error: 'File record not found' });
     }
 
     res.json({ message: 'File deleted successfully' });

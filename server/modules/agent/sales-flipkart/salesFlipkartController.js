@@ -2,6 +2,8 @@ const { getBrandConnection } = require('../../../config/database');
 const { Brand, Agent } = require('../../../config/masterModels');
 const { DataTypes } = require('sequelize');
 const xlsx = require('xlsx');
+const path = require('path');
+const fs = require('fs');
 
 const uploadSkuMaster = async (req, res) => {
   try {
