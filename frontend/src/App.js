@@ -1,53 +1,111 @@
-import { useEffect } from "react";
-import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
-
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
-
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
-    }
-  };
-
-  useEffect(() => {
-    helloWorldApi();
-  }, []);
-
-  return (
-    <div>
-      <header className="App-header">
-        <a
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
-  );
-};
+import React from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
+import { Toaster } from 'sonner';
+import ProtectedRoute from './components/ProtectedRoute';
+import Login from './pages/Login';
+import AdminDashboard from './pages/admin/AdminDashboard';
+import BrandsPage from './pages/admin/BrandsPage';
+import AssignmentsPage from './pages/admin/AssignmentsPage';
+import BrandSelection from './pages/accountant/BrandSelection';
+import BrandDashboard from './pages/accountant/BrandDashboard';
+import AgentWorkspace from './pages/accountant/AgentWorkspace';
+import './App.css';
 
 function App() {
   return (
-    <div className="App">
+    <AuthProvider>
       <BrowserRouter>
+        <Toaster position="top-right" richColors />
         <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
+          <Route path="/login" element={<Login />} />
+          
+          <Route
+            path="/admin/*"
+            element={
+              <ProtectedRoute allowedRoles={['admin']}>
+                <Routes>
+                  <Route path="/" element={<AdminDashboard />} />
+                  <Route path="/brands" element={<BrandsPage />} />
+                  <Route path="/agents" element={<AdminDashboard />} />
+                  <Route path="/users" element={<AdminDashboard />} />
+                  <Route path="/assignments" element={<AssignmentsPage />} />
+                </Routes>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/brands"
+            element={
+              <ProtectedRoute allowedRoles={['accountant']}>
+                <BrandSelection />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/brands/:brandId/dashboard"
+            element={
+              <ProtectedRoute allowedRoles={['accountant']}>
+                <BrandDashboard />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/brands/:brandId/agents/:agentId"
+            element={
+              <ProtectedRoute allowedRoles={['accountant']}>
+                <AgentWorkspace />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute allowedRoles={['brand_executive']}>
+                <div className="min-h-screen flex items-center justify-center bg-slate-50">
+                  <div className="text-center">
+                    <h1 className="text-2xl font-bold text-slate-900 mb-2">Brand Executive Dashboard</h1>
+                    <p className="text-slate-600">Coming soon...</p>
+                  </div>
+                </div>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route path="/" element={<Navigate to="/login" replace />} />
+          
+          <Route
+            path="/unauthorized"
+            element={
+              <div className="min-h-screen flex items-center justify-center bg-slate-50">
+                <div className="text-center">
+                  <h1 className="text-2xl font-bold text-slate-900 mb-2">Unauthorized</h1>
+                  <p className="text-slate-600 mb-4">You don't have permission to access this page</p>
+                  <a href="/login" className="text-blue-600 hover:underline">Go to Login</a>
+                </div>
+              </div>
+            }
+          />
+
+          <Route
+            path="*"
+            element={
+              <div className="min-h-screen flex items-center justify-center bg-slate-50">
+                <div className="text-center">
+                  <h1 className="text-4xl font-bold text-slate-900 mb-2">404</h1>
+                  <p className="text-slate-600 mb-4">Page not found</p>
+                  <a href="/login" className="text-blue-600 hover:underline">Go to Login</a>
+                </div>
+              </div>
+            }
+          />
         </Routes>
       </BrowserRouter>
-    </div>
+    </AuthProvider>
   );
 }
 
