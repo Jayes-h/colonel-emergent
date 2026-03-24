@@ -133,15 +133,23 @@ const getBrandAgents = async (req, res) => {
   try {
     const { brandId } = req.params;
 
+    // Get all brand_agent relationships for this brand
+    const brandAgents = await BrandAgent.findAll({
+      where: { brand_id: brandId }
+    });
+
+    if (brandAgents.length === 0) {
+      return res.json([]);
+    }
+
+    // Get the agent IDs
+    const agentIds = brandAgents.map(ba => ba.agent_id);
+
+    // Fetch the actual agents
     const agents = await Agent.findAll({
-      include: [{
-        model: Brand,
-        through: {
-          where: { brand_id: brandId },
-          attributes: []
-        },
-        attributes: []
-      }]
+      where: {
+        id: agentIds
+      }
     });
 
     res.json(agents);
