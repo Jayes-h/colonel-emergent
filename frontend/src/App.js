@@ -6,6 +6,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import Login from './pages/Login';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import BrandsPage from './pages/admin/BrandsPage';
+import AgentsPage from './pages/admin/AgentsPage';
 import AssignmentsPage from './pages/admin/AssignmentsPage';
 import BrandSelection from './pages/accountant/BrandSelection';
 import BrandDashboard from './pages/accountant/BrandDashboard';
@@ -27,7 +28,7 @@ function App() {
                 <Routes>
                   <Route path="/" element={<AdminDashboard />} />
                   <Route path="/brands" element={<BrandsPage />} />
-                  <Route path="/agents" element={<AdminDashboard />} />
+                  <Route path="/agents" element={<AgentsPage />} />
                   <Route path="/users" element={<AdminDashboard />} />
                   <Route path="/assignments" element={<AssignmentsPage />} />
                 </Routes>

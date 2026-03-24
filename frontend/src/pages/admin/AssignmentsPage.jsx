@@ -3,10 +3,7 @@ import DashboardLayout from '../../components/layout/DashboardLayout';
 import { LayoutDashboard, Building2, Bot, Users as UsersIcon, Link as LinkIcon } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
-import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
-import { Select } from '../../components/ui/select';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../components/ui/modal';
 import api from '../../lib/api';
 import { toast } from 'sonner';
@@ -27,6 +24,7 @@ const AssignmentsPage = () => {
   const [showUserModal, setShowUserModal] = useState(false);
   const [agentForm, setAgentForm] = useState({ brand_id: '', agent_id: '' });
   const [userForm, setUserForm] = useState({ brand_id: '', user_id: '' });
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetchData();
@@ -34,16 +32,21 @@ const AssignmentsPage = () => {
 
   const fetchData = async () => {
     try {
+      setLoading(true);
       const [brandsRes, agentsRes, usersRes] = await Promise.all([
         api.get('/api/brands'),
         api.get('/api/agents'),
         api.get('/api/users')
       ]);
-      setBrands(brandsRes.data);
-      setAgents(agentsRes.data);
-      setUsers(usersRes.data.filter(u => u.role !== 'admin'));
+      setBrands(brandsRes.data || []);
+      setAgents(agentsRes.data || []);
+      setUsers((usersRes.data || []).filter(u => u.role !== 'admin'));
+      console.log('Loaded:', { brands: brandsRes.data?.length, agents: agentsRes.data?.length, users: usersRes.data?.length });
     } catch (error) {
+      console.error('Failed to load data:', error);
       toast.error('Failed to load data');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -71,6 +74,19 @@ const AssignmentsPage = () => {
     }
   };
 
+  if (loading) {
+    return (
+      <DashboardLayout sidebarItems={sidebarItems}>
+        <div className="p-6 flex items-center justify-center min-h-[400px]">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-slate-900 mx-auto"></div>
+            <p className="mt-4 text-slate-600">Loading...</p>
+          </div>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
   return (
     <DashboardLayout sidebarItems={sidebarItems}>
       <div className="p-6" data-testid="assignments-page">
@@ -86,10 +102,15 @@ const AssignmentsPage = () => {
               <CardDescription>Link processing agents to brand accounts</CardDescription>
             </CardHeader>
             <CardContent>
+              <div className="space-y-2 mb-4 text-sm text-slate-600">
+                <p>Brands: {brands.length}</p>
+                <p>Agents: {agents.length}</p>
+              </div>
               <Button
                 onClick={() => setShowAgentModal(true)}
                 className="w-full"
                 data-testid="assign-agent-button"
+                disabled={brands.length === 0 || agents.length === 0}
               >
                 <Bot className="mr-2 h-4 w-4" />
                 Assign Agent
@@ -103,10 +124,15 @@ const AssignmentsPage = () => {
               <CardDescription>Grant user access to brand accounts</CardDescription>
             </CardHeader>
             <CardContent>
+              <div className="space-y-2 mb-4 text-sm text-slate-600">
+                <p>Brands: {brands.length}</p>
+                <p>Users: {users.length}</p>
+              </div>
               <Button
                 onClick={() => setShowUserModal(true)}
                 className="w-full"
                 data-testid="assign-user-button"
+                disabled={brands.length === 0 || users.length === 0}
               >
                 <UsersIcon className="mr-2 h-4 w-4" />
                 Assign User
@@ -124,12 +150,13 @@ const AssignmentsPage = () => {
           <form onSubmit={handleAssignAgent} className="space-y-4">
             <div>
               <Label htmlFor="brand">Select Brand *</Label>
-              <Select
+              <select
                 id="brand"
                 value={agentForm.brand_id}
                 onChange={(e) => setAgentForm({ ...agentForm, brand_id: e.target.value })}
                 required
                 data-testid="agent-brand-select"
+                className="flex h-9 w-full items-center justify-between rounded-md border border-slate-200 bg-transparent px-3 py-2 text-sm shadow-sm mt-2"
               >
                 <option value="">Choose a brand</option>
                 {brands.map((brand) => (
@@ -137,16 +164,17 @@ const AssignmentsPage = () => {
                     {brand.name}
                   </option>
                 ))}
-              </Select>
+              </select>
             </div>
             <div>
               <Label htmlFor="agent">Select Agent *</Label>
-              <Select
+              <select
                 id="agent"
                 value={agentForm.agent_id}
                 onChange={(e) => setAgentForm({ ...agentForm, agent_id: e.target.value })}
                 required
                 data-testid="agent-agent-select"
+                className="flex h-9 w-full items-center justify-between rounded-md border border-slate-200 bg-transparent px-3 py-2 text-sm shadow-sm mt-2"
               >
                 <option value="">Choose an agent</option>
                 {agents.map((agent) => (
@@ -154,7 +182,7 @@ const AssignmentsPage = () => {
                     {agent.name}
                   </option>
                 ))}
-              </Select>
+              </select>
             </div>
             <div className="flex gap-3 pt-4">
               <Button type="button" variant="secondary" onClick={() => setShowAgentModal(false)} className="flex-1">
@@ -176,12 +204,13 @@ const AssignmentsPage = () => {
           <form onSubmit={handleAssignUser} className="space-y-4">
             <div>
               <Label htmlFor="user-brand">Select Brand *</Label>
-              <Select
+              <select
                 id="user-brand"
                 value={userForm.brand_id}
                 onChange={(e) => setUserForm({ ...userForm, brand_id: e.target.value })}
                 required
                 data-testid="user-brand-select"
+                className="flex h-9 w-full items-center justify-between rounded-md border border-slate-200 bg-transparent px-3 py-2 text-sm shadow-sm mt-2"
               >
                 <option value="">Choose a brand</option>
                 {brands.map((brand) => (
@@ -189,16 +218,17 @@ const AssignmentsPage = () => {
                     {brand.name}
                   </option>
                 ))}
-              </Select>
+              </select>
             </div>
             <div>
               <Label htmlFor="user">Select User *</Label>
-              <Select
+              <select
                 id="user"
                 value={userForm.user_id}
                 onChange={(e) => setUserForm({ ...userForm, user_id: e.target.value })}
                 required
                 data-testid="user-user-select"
+                className="flex h-9 w-full items-center justify-between rounded-md border border-slate-200 bg-transparent px-3 py-2 text-sm shadow-sm mt-2"
               >
                 <option value="">Choose a user</option>
                 {users.map((user) => (
@@ -206,7 +236,7 @@ const AssignmentsPage = () => {
                     {user.name} ({user.role})
                   </option>
                 ))}
-              </Select>
+              </select>
             </div>
             <div className="flex gap-3 pt-4">
               <Button type="button" variant="secondary" onClick={() => setShowUserModal(false)} className="flex-1">

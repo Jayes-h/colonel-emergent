@@ -1,12 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import DashboardLayout from '../../components/layout/DashboardLayout';
-import { LayoutDashboard, Bot, Upload, FileText, Download, Trash2, Eye } from 'lucide-react';
+import { LayoutDashboard, Bot, Upload, FileText, Download, Trash2, Eye, Plus } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
-import { Select } from '../../components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table';
 import { Badge } from '../../components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../components/ui/modal';
@@ -20,8 +19,17 @@ const AgentWorkspace = () => {
   const [agent, setAgent] = useState(null);
   const [masterData, setMasterData] = useState({ sku_master: [], ledger_master: [] });
   const [files, setFiles] = useState([]);
-  const [showMasterData, setShowMasterData] = useState(false);
   const [loading, setLoading] = useState(true);
+  
+  // Modal states
+  const [showUploadSkuModal, setShowUploadSkuModal] = useState(false);
+  const [showUploadLedgerModal, setShowUploadLedgerModal] = useState(false);
+  const [showViewSkuModal, setShowViewSkuModal] = useState(false);
+  const [showViewLedgerModal, setShowViewLedgerModal] = useState(false);
+  const [showGenerateModal, setShowGenerateModal] = useState(false);
+  
+  const [skuFile, setSkuFile] = useState(null);
+  const [ledgerFile, setLedgerFile] = useState(null);
   
   const [formData, setFormData] = useState({
     month: '',
@@ -72,18 +80,46 @@ const AgentWorkspace = () => {
     }
   };
 
-  const handleUploadMaster = async (type, file) => {
-    if (!file) return;
+  const handleUploadSku = async () => {
+    if (!skuFile) {
+      toast.error('Please select a file');
+      return;
+    }
 
     const formData = new FormData();
-    formData.append('file', file);
+    formData.append('file', skuFile);
 
     try {
       const agentType = await detectAgentType();
-      await api.post(`/api/brands/${brandId}/agents/${agentId}/${agentType}/${type}`, formData, {
+      await api.post(`/api/brands/${brandId}/agents/${agentId}/${agentType}/sku-master`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
-      toast.success(`${type === 'sku-master' ? 'SKU' : 'Ledger'} Master uploaded successfully`);
+      toast.success('SKU Master uploaded successfully');
+      setShowUploadSkuModal(false);
+      setSkuFile(null);
+      fetchData();
+    } catch (error) {
+      toast.error('Upload failed');
+    }
+  };
+
+  const handleUploadLedger = async () => {
+    if (!ledgerFile) {
+      toast.error('Please select a file');
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append('file', ledgerFile);
+
+    try {
+      const agentType = await detectAgentType();
+      await api.post(`/api/brands/${brandId}/agents/${agentId}/${agentType}/ledger-master`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      toast.success('Ledger Master uploaded successfully');
+      setShowUploadLedgerModal(false);
+      setLedgerFile(null);
       fetchData();
     } catch (error) {
       toast.error('Upload failed');
@@ -110,6 +146,7 @@ const AgentWorkspace = () => {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       toast.success('Working file generated successfully');
+      setShowGenerateModal(false);
       fetchData();
       setFormData({ ...formData, salesFile: null });
     } catch (error) {
@@ -181,126 +218,71 @@ const AgentWorkspace = () => {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
           <Card>
             <CardHeader>
-              <CardTitle>Upload Master Data</CardTitle>
-              <CardDescription>Upload SKU and Ledger master files</CardDescription>
+              <CardTitle>Master Data Management</CardTitle>
+              <CardDescription>Upload and view SKU and Ledger master data</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <Label htmlFor="sku-master">SKU Master</Label>
-                <Input
-                  id="sku-master"
-                  type="file"
-                  accept=".xlsx,.xls"
-                  onChange={(e) => handleUploadMaster('sku-master', e.target.files[0])}
-                  data-testid="sku-master-upload"
-                  className="mt-2"
-                />
+            <CardContent className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <Button
+                  variant="outline"
+                  onClick={() => setShowUploadSkuModal(true)}
+                  data-testid="upload-sku-button"
+                  className="w-full"
+                >
+                  <Upload className="mr-2 h-4 w-4" />
+                  Upload SKU
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => setShowViewSkuModal(true)}
+                  data-testid="view-sku-button"
+                  className="w-full"
+                >
+                  <Eye className="mr-2 h-4 w-4" />
+                  View SKU
+                </Button>
               </div>
-              <div>
-                <Label htmlFor="ledger-master">Ledger Master</Label>
-                <Input
-                  id="ledger-master"
-                  type="file"
-                  accept=".xlsx,.xls"
-                  onChange={(e) => handleUploadMaster('ledger-master', e.target.files[0])}
-                  data-testid="ledger-master-upload"
-                  className="mt-2"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <Button
+                  variant="outline"
+                  onClick={() => setShowUploadLedgerModal(true)}
+                  data-testid="upload-ledger-button"
+                  className="w-full"
+                >
+                  <Upload className="mr-2 h-4 w-4" />
+                  Upload Ledger
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => setShowViewLedgerModal(true)}
+                  data-testid="view-ledger-button"
+                  className="w-full"
+                >
+                  <Eye className="mr-2 h-4 w-4" />
+                  View Ledger
+                </Button>
               </div>
-              <Button
-                variant="secondary"
-                className="w-full"
-                onClick={() => setShowMasterData(true)}
-                data-testid="view-master-data-button"
-              >
-                <Eye className="mr-2 h-4 w-4" />
-                View Master Data
-              </Button>
+              <div className="pt-2 text-xs text-slate-500 space-y-1">
+                <p>SKU Master: {masterData.sku_master?.length || 0} records</p>
+                <p>Ledger Master: {masterData.ledger_master?.length || 0} records</p>
+              </div>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle>Generate Working File</CardTitle>
+              <CardTitle>Working File Generation</CardTitle>
               <CardDescription>Process sales data with master information</CardDescription>
             </CardHeader>
             <CardContent>
-              <form onSubmit={handleGenerateFile} className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="month">Month</Label>
-                    <Select
-                      id="month"
-                      value={formData.month}
-                      onChange={(e) => setFormData({ ...formData, month: e.target.value })}
-                      required
-                      data-testid="month-select"
-                    >
-                      <option value="">Select</option>
-                      {['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'].map(m => (
-                        <option key={m} value={m}>{m}</option>
-                      ))}
-                    </Select>
-                  </div>
-                  <div>
-                    <Label htmlFor="year">Year</Label>
-                    <Input
-                      id="year"
-                      type="number"
-                      value={formData.year}
-                      onChange={(e) => setFormData({ ...formData, year: e.target.value })}
-                      required
-                      data-testid="year-input"
-                    />
-                  </div>
-                </div>
-
-                {!isFlipkart && (
-                  <div>
-                    <Label htmlFor="file-type">File Type</Label>
-                    <Select
-                      id="file-type"
-                      value={formData.file_type}
-                      onChange={(e) => setFormData({ ...formData, file_type: e.target.value })}
-                      data-testid="file-type-select"
-                    >
-                      <option value="B2B">B2B</option>
-                      <option value="B2C">B2C</option>
-                    </Select>
-                  </div>
-                )}
-
-                <div>
-                  <Label htmlFor="inventory-type">Inventory</Label>
-                  <Select
-                    id="inventory-type"
-                    value={formData.inventory_type}
-                    onChange={(e) => setFormData({ ...formData, inventory_type: e.target.value })}
-                    data-testid="inventory-select"
-                  >
-                    <option value="With">With Inventory</option>
-                    <option value="Without">Without Inventory</option>
-                  </Select>
-                </div>
-
-                <div>
-                  <Label htmlFor="sales-file">Sales File</Label>
-                  <Input
-                    id="sales-file"
-                    type="file"
-                    accept=".xlsx,.xls"
-                    onChange={(e) => setFormData({ ...formData, salesFile: e.target.files[0] })}
-                    required
-                    data-testid="sales-file-upload"
-                    className="mt-2"
-                  />
-                </div>
-
-                <Button type="submit" className="w-full" data-testid="generate-button">
-                  <Upload className="mr-2 h-4 w-4" />
-                  Generate Working File
-                </Button>
-              </form>
+              <Button
+                onClick={() => setShowGenerateModal(true)}
+                className="w-full"
+                data-testid="create-file-button"
+              >
+                <Plus className="mr-2 h-4 w-4" />
+                Create New File
+              </Button>
             </CardContent>
           </Card>
         </div>
@@ -369,68 +351,245 @@ const AgentWorkspace = () => {
         </Card>
       </div>
 
-      <Dialog open={showMasterData} onOpenChange={setShowMasterData}>
-        <DialogContent onClose={() => setShowMasterData(false)} className="max-w-4xl max-h-[80vh] overflow-auto">
+      {/* Upload SKU Master Modal */}
+      <Dialog open={showUploadSkuModal} onOpenChange={setShowUploadSkuModal}>
+        <DialogContent onClose={() => setShowUploadSkuModal(false)}>
           <DialogHeader>
-            <DialogTitle>Master Data</DialogTitle>
+            <DialogTitle>Upload SKU Master</DialogTitle>
           </DialogHeader>
-          <div className="space-y-6">
+          <div className="space-y-4">
             <div>
-              <h3 className="font-semibold mb-2">SKU Master ({masterData.sku_master?.length || 0} records)</h3>
-              {masterData.sku_master?.length > 0 ? (
-                <div className="border rounded-lg overflow-auto max-h-60">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        {Object.keys(masterData.sku_master[0]).map(key => (
-                          <TableHead key={key}>{key}</TableHead>
+              <Label htmlFor="sku-file">Select Excel File *</Label>
+              <Input
+                id="sku-file"
+                type="file"
+                accept=".xlsx,.xls"
+                onChange={(e) => setSkuFile(e.target.files[0])}
+                data-testid="sku-file-input"
+                className="mt-2"
+              />
+              <p className="text-xs text-slate-500 mt-2">
+                Upload Excel file with columns: Sales Portal SKU, Tally New SKU
+              </p>
+            </div>
+            <div className="flex gap-3 pt-4">
+              <Button type="button" variant="secondary" onClick={() => setShowUploadSkuModal(false)} className="flex-1">
+                Cancel
+              </Button>
+              <Button onClick={handleUploadSku} className="flex-1" data-testid="sku-upload-submit">
+                Upload
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Upload Ledger Master Modal */}
+      <Dialog open={showUploadLedgerModal} onOpenChange={setShowUploadLedgerModal}>
+        <DialogContent onClose={() => setShowUploadLedgerModal(false)}>
+          <DialogHeader>
+            <DialogTitle>Upload Ledger Master</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="ledger-file">Select Excel File *</Label>
+              <Input
+                id="ledger-file"
+                type="file"
+                accept=".xlsx,.xls"
+                onChange={(e) => setLedgerFile(e.target.files[0])}
+                data-testid="ledger-file-input"
+                className="mt-2"
+              />
+              <p className="text-xs text-slate-500 mt-2">
+                Upload Excel file with columns: State, Ledger, Invoice No.
+              </p>
+            </div>
+            <div className="flex gap-3 pt-4">
+              <Button type="button" variant="secondary" onClick={() => setShowUploadLedgerModal(false)} className="flex-1">
+                Cancel
+              </Button>
+              <Button onClick={handleUploadLedger} className="flex-1" data-testid="ledger-upload-submit">
+                Upload
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* View SKU Master Modal */}
+      <Dialog open={showViewSkuModal} onOpenChange={setShowViewSkuModal}>
+        <DialogContent onClose={() => setShowViewSkuModal(false)} className="max-w-4xl max-h-[80vh] overflow-auto">
+          <DialogHeader>
+            <DialogTitle>SKU Master Data ({masterData.sku_master?.length || 0} records)</DialogTitle>
+          </DialogHeader>
+          <div>
+            {masterData.sku_master?.length > 0 ? (
+              <div className="border rounded-lg overflow-auto max-h-[500px]">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      {Object.keys(masterData.sku_master[0]).map(key => (
+                        <TableHead key={key}>{key}</TableHead>
+                      ))}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {masterData.sku_master.slice(0, 50).map((row, idx) => (
+                      <TableRow key={idx}>
+                        {Object.values(row).map((val, i) => (
+                          <TableCell key={i} className="text-xs">{val}</TableCell>
                         ))}
                       </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {masterData.sku_master.slice(0, 10).map((row, idx) => (
-                        <TableRow key={idx}>
-                          {Object.values(row).map((val, i) => (
-                            <TableCell key={i} className="text-xs">{val}</TableCell>
-                          ))}
-                        </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                {masterData.sku_master.length > 50 && (
+                  <p className="text-xs text-slate-500 p-3 text-center border-t">
+                    Showing 50 of {masterData.sku_master.length} records
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="text-sm text-slate-600 py-8 text-center">No SKU master data uploaded</p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* View Ledger Master Modal */}
+      <Dialog open={showViewLedgerModal} onOpenChange={setShowViewLedgerModal}>
+        <DialogContent onClose={() => setShowViewLedgerModal(false)} className="max-w-4xl max-h-[80vh] overflow-auto">
+          <DialogHeader>
+            <DialogTitle>Ledger Master Data ({masterData.ledger_master?.length || 0} records)</DialogTitle>
+          </DialogHeader>
+          <div>
+            {masterData.ledger_master?.length > 0 ? (
+              <div className="border rounded-lg overflow-auto max-h-[500px]">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      {Object.keys(masterData.ledger_master[0]).map(key => (
+                        <TableHead key={key}>{key}</TableHead>
                       ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              ) : (
-                <p className="text-sm text-slate-600">No SKU master data uploaded</p>
-              )}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {masterData.ledger_master.slice(0, 50).map((row, idx) => (
+                      <TableRow key={idx}>
+                        {Object.values(row).map((val, i) => (
+                          <TableCell key={i} className="text-xs">{val}</TableCell>
+                        ))}
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                {masterData.ledger_master.length > 50 && (
+                  <p className="text-xs text-slate-500 p-3 text-center border-t">
+                    Showing 50 of {masterData.ledger_master.length} records
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="text-sm text-slate-600 py-8 text-center">No ledger master data uploaded</p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Generate Working File Modal */}
+      <Dialog open={showGenerateModal} onOpenChange={setShowGenerateModal}>
+        <DialogContent onClose={() => setShowGenerateModal(false)}>
+          <DialogHeader>
+            <DialogTitle>Generate Working File</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleGenerateFile} className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="month">Month *</Label>
+                <select
+                  id="month"
+                  value={formData.month}
+                  onChange={(e) => setFormData({ ...formData, month: e.target.value })}
+                  required
+                  data-testid="month-select"
+                  className="flex h-9 w-full rounded-md border border-slate-200 bg-transparent px-3 py-2 text-sm mt-2"
+                >
+                  <option value="">Select</option>
+                  {['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'].map(m => (
+                    <option key={m} value={m}>{m}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <Label htmlFor="year">Year *</Label>
+                <Input
+                  id="year"
+                  type="number"
+                  value={formData.year}
+                  onChange={(e) => setFormData({ ...formData, year: e.target.value })}
+                  required
+                  data-testid="year-input"
+                  className="mt-2"
+                />
+              </div>
+            </div>
+
+            {!isFlipkart && (
+              <div>
+                <Label htmlFor="file-type">File Type *</Label>
+                <select
+                  id="file-type"
+                  value={formData.file_type}
+                  onChange={(e) => setFormData({ ...formData, file_type: e.target.value })}
+                  data-testid="file-type-select"
+                  className="flex h-9 w-full rounded-md border border-slate-200 bg-transparent px-3 py-2 text-sm mt-2"
+                >
+                  <option value="B2B">B2B</option>
+                  <option value="B2C">B2C</option>
+                </select>
+              </div>
+            )}
+
+            <div>
+              <Label htmlFor="inventory-type">Inventory *</Label>
+              <select
+                id="inventory-type"
+                value={formData.inventory_type}
+                onChange={(e) => setFormData({ ...formData, inventory_type: e.target.value })}
+                data-testid="inventory-select"
+                className="flex h-9 w-full rounded-md border border-slate-200 bg-transparent px-3 py-2 text-sm mt-2"
+              >
+                <option value="With">With Inventory</option>
+                <option value="Without">Without Inventory</option>
+              </select>
             </div>
 
             <div>
-              <h3 className="font-semibold mb-2">Ledger Master ({masterData.ledger_master?.length || 0} records)</h3>
-              {masterData.ledger_master?.length > 0 ? (
-                <div className="border rounded-lg overflow-auto max-h-60">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        {Object.keys(masterData.ledger_master[0]).map(key => (
-                          <TableHead key={key}>{key}</TableHead>
-                        ))}
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {masterData.ledger_master.slice(0, 10).map((row, idx) => (
-                        <TableRow key={idx}>
-                          {Object.values(row).map((val, i) => (
-                            <TableCell key={i} className="text-xs">{val}</TableCell>
-                          ))}
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              ) : (
-                <p className="text-sm text-slate-600">No ledger master data uploaded</p>
-              )}
+              <Label htmlFor="sales-file">Sales File *</Label>
+              <Input
+                id="sales-file"
+                type="file"
+                accept=".xlsx,.xls"
+                onChange={(e) => setFormData({ ...formData, salesFile: e.target.files[0] })}
+                required
+                data-testid="sales-file-upload"
+                className="mt-2"
+              />
+              <p className="text-xs text-slate-500 mt-2">
+                Upload sales Excel file to be processed
+              </p>
             </div>
-          </div>
+
+            <div className="flex gap-3 pt-4">
+              <Button type="button" variant="secondary" onClick={() => setShowGenerateModal(false)} className="flex-1">
+                Cancel
+              </Button>
+              <Button type="submit" className="flex-1" data-testid="generate-submit">
+                Generate File
+              </Button>
+            </div>
+          </form>
         </DialogContent>
       </Dialog>
     </DashboardLayout>
