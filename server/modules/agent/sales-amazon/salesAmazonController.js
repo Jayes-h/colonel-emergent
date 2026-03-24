@@ -355,7 +355,11 @@ const downloadWorkingFile = async (req, res) => {
     const tableName = agent.name.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase();
 
     const WorkingFileModel = brandDb.define(tableName, {
-      id: DataTypes.UUID,
+      id: {
+        type: DataTypes.UUID,
+        defaultValue: DataTypes.UUIDV4,
+        primaryKey: true
+      },
       month: DataTypes.STRING,
       year: DataTypes.STRING,
       file_type: DataTypes.STRING,
@@ -414,7 +418,11 @@ const deleteWorkingFile = async (req, res) => {
     const tableName = agent.name.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase();
 
     const WorkingFileModel = brandDb.define(tableName, {
-      id: DataTypes.UUID,
+      id: {
+        type: DataTypes.UUID,
+        defaultValue: DataTypes.UUIDV4,
+        primaryKey: true
+      },
       month: DataTypes.STRING,
       year: DataTypes.STRING,
       file_type: DataTypes.STRING,
